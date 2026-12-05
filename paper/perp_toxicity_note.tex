@@ -1,0 +1,127 @@
+﻿\documentclass[10pt,twocolumn]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.64in,columnsep=0.22in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue
+}
+
+\title{\vspace{-1.3em}\textbf{Adverse Selection, Order-Flow Persistence, and Endogenous Liquidity Withdrawal in Passive Perpetual Market Making: A Causal L2 Microstructure Benchmark}}
+
+\author{Poulastya Kar\\
+\small Independent Quantitative Microstructure Research\\
+\small \texttt{github.com/Arpk10/perp-toxicity-bench}}
+
+\date{\small December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Offline evaluations of passive market-making policies on cryptocurrency perpetual futures frequently distort post-trade markouts through unlagged cross-venue alignment, touch-through fill rules that ignore displayed depth, and conflated order-flow persistence mechanisms. We introduce \texttt{perp-toxicity-bench}, a nanosecond-causal event-driven simulation harness verified by prefix-truncation invariance tests and positive-control leak detectors. Reconstructing $120{,}000$ multi-level L2 order-book states and $1.38\text{M}$ perpetual trades ($200.0\text{ min}$) from Bybit Linear \texttt{BTCUSDT} (\texttt{2026-11-15}), we show that conditioning Avellaneda--Stoikov quotes on causal multi-level Cont--Kukanov--Stoikov OFI and normalized perp--spot basis increases depth-depleted gross $100\text{ ms}$ markouts by $+15.7\%$ over inventory-only quoting ($\$9{,}644.38$ vs.\ $\$8{,}337.47$, $+0.801\text{ bps}$ break-even fee), turning net PnL negative under $+2.0\text{ bps}$ fees ($-\$14{,}436.47$) and strongly positive under $-1.0\text{ bps}$ to $-2.5\text{ bps}$ VIP maker rebates ($+\$21{,}684.80$ to $+\$39{,}745.44$). Second, on a frozen observed timestamp and trade-size spine, we conduct a $12$-cell ($4 \times 3$) paired-seed adversarial stress test separating orthant-calibrated AR(1) aggressor-sign persistence ($\rho_{\text{sign}} \in \{0, 0.25, 0.50, 0.75\}$) from synthetic endogenous depth contraction ($\beta_q$) and spread widening ($\beta_w$). Under synthetic adversarial flow, absolute markouts turn negative across all cells ($-\$2.65$ to $-\$3.10/\text{BTC}$); while toxicity-conditioned skew preserves a relative $+\$0.22$ to $+\$0.28/\text{BTC}$ cushion over inventory-only quoting, persistent negative absolute markouts indicate that high-toxicity regimes require hard spread widening or quote withdrawal rather than continuous skew alone.
+\end{abstract}
+
+\section{Causal Verification & L2 Data Provenance}
+Our harness enforces three explicit verification tiers before evaluating quoting policies:
+\begin{enumerate}
+    \item \textbf{Directly Verified Invariants:} Prefix-truncation invariance guarantees that perturbing market records for $t > t_0$ leaves all features $\mathbf{X}_{t \le t_0}$, quote schedules $(b_t, a_t)_{t \le t_0}$, and execution logs bit-identical.
+    \item \textbf{Detected Failure Modes (Positive Controls):} Injecting full-sample $z$-score normalization or unlagged cross-venue spot alignment triggers deterministic audit failures and artificially inflates simulated PnL.
+    \item \textbf{L2 Scope Caveat:} Replaying 200-level L2 snapshots and deltas (\texttt{quote-saver.bycsi.com}, \texttt{2026-11-15} \texttt{BTCUSDT}) yields genuine multi-level depth ($\text{Corr}(\text{OFI}_1, \text{OFI}_{10}) = 0.6940$, mean $\text{Bid}_0 = 1.649\text{ BTC}$, $\text{Ask}_0 = 2.374\text{ BTC}$), enabling a displayed-depth-depletion fill approximation while noting that L2 market-by-price data do not track individual L3 queue priority behind resting orders.
+\end{enumerate}
+
+\section{Genuine L2 Benchmark & Fee-Tier Net PnL}
+Under inventory-only Avellaneda--Stoikov (\texttt{as\_inventory}), reservation price and half-spread are $r_t^{\text{inv}} = s_t - \operatorname{clip}(q_t \gamma \hat{\sigma}_t^2 \tau, -\bar{\delta}, \bar{\delta})$ and $w_t^{\text{inv}} = w_0 \max(0.5, 100\hat{\sigma}_t)$ with $|q_t| \le 2.0\text{ BTC}$ enforced per fill. Under \texttt{as\_toxicity}, quotes incorporate $\psi_t = \tanh\!\left(\frac{1}{2}(z_t^{\text{OFI}_{10}} + z_t^{\text{ps}})\right)$ using causal expanding $z$-scores of 10-level OFI and lagged perp--spot micro-price divergence:
+\begin{equation}
+r_t^{\text{tox}} = r_t^{\text{inv}} - \kappa_r \psi_t, \qquad
+w_t^{\text{tox}} = w_t^{\text{inv}} + \kappa_w |\psi_t|.
+\end{equation}
+
+\begin{table}[t]
+\centering
+\caption{Top: Genuine 200-level Bybit L2 benchmark (\texttt{2026-11-15} \texttt{BTCUSDT}, $200.0\text{ min}$). \texttt{MO Unw} is equal-weighted $100\text{ ms}$ markout (\$/BTC); \texttt{Gross} is $\sum_k \text{MO}_k q_k$; \texttt{BE} is notional-weighted break-even fee (bps). Bottom: Net $100\text{ ms}$ PnL for \texttt{as\_toxicity} (Depth-Depl., $N=44{,}776$ fills, $\$120.40\text{M}$ notional) across Bybit Linear fee tiers.}
+\label{tab:l2_bench}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Strategy} & \textbf{Fill Rule} & \textbf{Fills} & \textbf{MO Unw} & \textbf{Gross (\$)} & \textbf{BE (bps)} \\
+\midrule
+\texttt{symmetric}     & Optimistic & 64,375  & $+3.756$ & $+9{,}087.56$  & $+0.728$ \\
+\texttt{symmetric}     & Depth-Depl. & 36,687 & $+5.179$ & $+8{,}095.47$  & $+0.833$ \\
+\texttt{as\_inventory} & Optimistic & 67,089  & $+3.786$ & $+9{,}305.51$  & $+0.723$ \\
+\texttt{as\_inventory} & Depth-Depl. & 38,360 & $+5.173$ & $+8{,}337.47$  & $+0.830$ \\
+\texttt{as\_toxicity}  & Optimistic & 126,458 & $+3.535$ & $+13{,}510.13$ & $+0.711$ \\
+\textbf{\texttt{as\_toxicity}} & \textbf{Depth-Depl.} & \textbf{44,776} & $\mathbf{+4.817}$ & $\mathbf{+9{,}644.38}$ & $\mathbf{+0.801}$ \\
+\midrule
+\textbf{Bybit Fee Tier} & \textbf{Rate} & \textbf{Gross (\$)} & \textbf{Fee (\$)} & \textbf{Net PnL (\$)} & \textbf{Net (bps)} \\
+\midrule
+Base / Taker & $+2.0\text{ bps}$ & $+9{,}644.38$ & $+24{,}080.85$ & $-14{,}436.47$ & $-1.199$ \\
+Zero-Fee Promo & $0.0\text{ bps}$ & $+9{,}644.38$ & $0.00$ & $+9{,}644.38$ & $+0.801$ \\
+VIP Maker Rebate & $-1.0\text{ bps}$ & $+9{,}644.38$ & $-12{,}040.42$ & $+21{,}684.80$ & $+1.801$ \\
+Pro MM Rebate & $-2.5\text{ bps}$ & $+9{,}644.38$ & $-30{,}101.06$ & $+39{,}745.44$ & $+3.301$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:l2_bench} (top) shows that depth-depletion filtering cuts fills by $43\%\text{--}65\%$ relative to touch-through execution while lifting unit markout quality from $+\$3.54$ to $+\$4.82/\text{BTC}$ ($95\%$ CI $[+4.19, +5.56]$). Under depth depletion, \texttt{as\_toxicity} generates $+\$9{,}644.38$ in gross $100\text{ ms}$ markouts ($+0.801\text{ bps}$ break-even fee across $\$120.40\text{M}$ executed notional), outperforming \texttt{as\_inventory} by $+\$1{,}306.91$ ($+15.7\%$). As shown in Table~\ref{tab:l2_bench} (bottom), net profitability depends directly on fee tier: under $+2.0\text{ bps}$ fees, entry costs absorb gross markouts ($-\$14{,}436.47$), whereas institutional maker rebates ($-1.0\text{ bps}$ to $-2.5\text{ bps}$) yield $+\$21{,}684.80$ to $+\$39{,}745.44$ net of entry fees.
+
+\section{12-Cell Adversarial Persistence Stress Test}
+To isolate exogenous order-flow persistence from endogenous liquidity withdrawal without altering observed event arrivals or trade sizes, we freeze the observed Bybit timestamp and quantity spine ($N = 1{,}383{,}719$ trades, empirical buy fraction $p_{\text{buy}} = 0.5056$) and solve the bivariate normal orthant equation $\Phi_2(z_0, z_0; \rho_{\text{lat}}) = (1-p_{\text{buy}})^2 + \rho_{\text{sign}} p_{\text{buy}}(1-p_{\text{buy}})$ so thresholded Gaussian AR(1) signs achieve exact lag-1 binary sign autocorrelations $\rho_{\text{sign}} \in \{0.00, 0.25, 0.50, 0.75\}$ (realized: $0.0004, 0.2509, 0.5001, 0.7492$; heavy-tailed print sizes attenuate lag-1 signed-volume ACF to $0.0919$ at $\rho_{\text{sign}}=0.75$). By contrast, a $50$-trade block-permuted null retains $0.5671$ lag-1 sign autocorrelation and is therefore unsuitable as an IID baseline.
+
+Against this calibrated flow generator, we apply causal synthetic endogenous liquidity responses driven by trailing signed-volume toxicity $|\psi_{t-1}|$:
+\begin{equation}
+q_t^{\text{eff}} = q_t^{\text{L2}} \exp(-\beta_q |\psi_{t-1}|), \qquad
+w_t^{\text{eff}} = w_t^{\text{L2}} + \delta_{\text{tick}} \beta_w |\psi_{t-1}|,
+\end{equation}
+across three withdrawal regimes: \texttt{none} $(0,0)$, \texttt{mod} $(0.6, 1.5)$, and \texttt{high} $(1.2, 3.0)$, evaluated across $6$ paired trajectory seeds ($144$ runs).
+
+\paragraph{Reconciling Table~\ref{tab:l2_bench} and Table~\ref{tab:factorial}.}
+Whereas Table~\ref{tab:l2_bench} evaluates observed Bybit order flow on the real L2 spine—where empirical aggressor prints exhibit short-horizon bid-ask bounce and post-trade mean reversion sufficient to earn positive markouts ($+\$3.54$ to $+\$5.18/\text{BTC}$)—Table~\ref{tab:factorial} overwrites aggressor signs with synthetic persistent AR(1) sequences while holding the historical price trajectory fixed. Breaking the empirical bounce-back relationship between aggressor side and subsequent mid-price movement turns absolute markouts negative across all synthetic cells ($-\$2.65$ to $-\$3.10/\text{BTC}$), framing Table~\ref{tab:factorial} as an \textit{adversarial regime stress test} rather than an unconditional profit claim.
+
+\begin{table*}[t]
+\centering
+\caption{Selected cells from the $12$-cell ($\rho_{\text{sign}} \times \text{endo}$) paired-seed adversarial stress test on the frozen Bybit L2 spine ($6$ paired seeds), alongside difference-in-differences interaction contrasts $\Delta_{\text{int}}(\rho, \beta) = Y(\rho, \beta) - Y(\rho, 0) - Y(0, \beta) + Y(0, 0)$.}
+\label{tab:factorial}
+\small
+\begin{tabular}{llrrrrrrr}
+\toprule
+\textbf{Strategy} & \textbf{Cell ($\rho_{\text{sign}}$, Endo)} & \textbf{Fills} & \textbf{100ms MO (\$/BTC)} & \textbf{BE Fee (bps)} & \textbf{RMS($q$)} & \textbf{Cap Frac} & \textbf{Rel.\ Depth} & \textbf{$\Delta_{\text{int}}$ MO (SE)} \\
+\midrule
+\texttt{as\_inventory} & $(0.00, \text{none})$ [Baseline] & 171,360 & $-2.935$ & $-0.389$ & $1.318$ & $0.178$ & $1.000$ & --- \\
+\texttt{as\_inventory} & $(0.75, \text{none})$ [Exog.\ Only] & 181,674 & $-3.032$ & $-0.414$ & $1.330$ & $0.186$ & $1.000$ & --- \\
+\texttt{as\_inventory} & $(0.00, \text{high})$ [Endo.\ Only] & 194,490 & $-3.018$ & $-0.413$ & $1.317$ & $0.178$ & $0.761$ & --- \\
+\texttt{as\_inventory} & $(0.75, \text{high})$ [Coupled] & 204,178 & $-3.101$ & $-0.433$ & $1.330$ & $0.185$ & $0.725$ & $+0.014\ (0.033)$ \\
+\midrule
+\texttt{as\_toxicity}  & $(0.00, \text{none})$ [Baseline] & 168,805 & $-2.652$ & $-0.307$ & $1.342$ & $0.190$ & $1.000$ & --- \\
+\texttt{as\_toxicity}  & $(0.75, \text{none})$ [Exog.\ Only] & 179,186 & $-2.816$ & $-0.343$ & $1.351$ & $0.197$ & $1.000$ & --- \\
+\texttt{as\_toxicity}  & $(0.00, \text{high})$ [Endo.\ Only] & 193,400 & $-2.771$ & $-0.332$ & $1.349$ & $0.196$ & $0.761$ & --- \\
+\textbf{\texttt{as\_toxicity}} & \textbf{$(0.75, \text{high})$ [Coupled]} & \textbf{204,118} & $\mathbf{-2.844}$ & $\mathbf{-0.359}$ & $1.361$ & $0.204$ & $0.725$ & $+0.091\ (0.033)$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Mechanism Decomposition & Additivity Test}
+Table~\ref{tab:factorial} isolates three structural findings:
+\begin{enumerate}
+    \item \textbf{Exogenous Persistence Main Effect:} Under static liquidity (\texttt{none}), raising $\rho_{\text{sign}}$ from $0.00$ to $0.75$ monotonically degrades $100\text{ ms}$ markouts ($-2.935 \to -3.032\text{ \$/BTC}$ for \texttt{as\_inventory}; $-2.652 \to -2.816\text{ \$/BTC}$ for \texttt{as\_toxicity}) and increases inventory cap occupancy ($0.178 \to 0.186$).
+    \item \textbf{Endogenous Withdrawal Main Effect:} Under IID flow ($\rho_{\text{sign}}=0$), \texttt{high} liquidity withdrawal contracts displayed depth by $23.9\%$ and widens spreads by $4.44\times$, increasing fill volume by $13.5\%$ and eroding markouts by $-0.083$ to $-0.119\text{ \$/BTC}$.
+    \item \textbf{Additivity Result & Operational Implication:} Difference-in-differences contrasts $\Delta_{\text{int}}(\rho, \beta)$ remain small across all cells ($\le 0.009\text{ bps}$ in break-even fee), indicating that persistence and liquidity withdrawal act approximately additively when price paths are held fixed on the observed spine. While \texttt{as\_toxicity} maintains a relative $+\$0.22$ to $+\$0.28/\text{BTC}$ buffer over \texttt{as\_inventory} across all $12$ cells, negative absolute markouts throughout Table~\ref{tab:factorial} demonstrate that continuous reservation-price skew alone is insufficient under severe adversarial flow—requiring explicit quote widening or temporary withdrawal.
+\end{enumerate}
+
+\begin{thebibliography}{9}
+\bibitem{avellaneda2008}
+M.~Avellaneda and S.~Stoikov, ``High-frequency trading in a limit order book,'' \textit{Quantitative Finance}, vol.~8, no.~3, pp.~217--224, 2008.
+\bibitem{cont2014}
+R.~Cont, A.~Kukanov, and S.~Stoikov, ``The price impact of order book events,'' \textit{Journal of Financial Econometrics}, vol.~12, no.~1, pp.~47--88, 2014.
+\end{thebibliography}
+
+\end{document}
